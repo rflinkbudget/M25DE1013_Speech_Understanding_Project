@@ -1,0 +1,28 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+.venv/
+venv/
+env/
+
+data/
+artifacts/
+__cvpr_author_kit/
+
+*.aux
+*.bbl
+*.blg
+*.brf
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+
+Project_Proposal_Speech_Emotion_Recognition_Poster_M25DE1011,M25DE1013,M25DE1065.pdf
+Project_Proposal_Speech_Emotion_Recognition_Poster_M25DE1011_&_M25DE1013 (1) (1).ipynb
+report/main.pdf
+WhatsApp Image*
+notebooks/.ipynb_checkpoints/

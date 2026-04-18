@@ -1,0 +1,150 @@
+% CVPR 2026 style course-project report
+\documentclass[10pt,twocolumn,letterpaper]{article}
+
+\usepackage{cvpr}
+\input{preamble}
+\definecolor{cvprblue}{rgb}{0.21,0.49,0.74}
+\usepackage[pagebackref,breaklinks,colorlinks,allcolors=cvprblue]{hyperref}
+
+\def\paperID{Course Project}
+\def\confName{CVPR}
+\def\confYear{2026}
+
+\title{Speech Emotion Recognition on RAVDESS Using Mel-Spectrograms and a Convolutional Neural Network}
+
+\author{
+Anupkumar Pandey (M25DE1011)\\
+Speech Understanding Course Project
+\and
+Nitin Awasthi (M25DE1013)\\
+Speech Understanding Course Project
+\and
+Chandan Kumar Jena (M25DE1065)\\
+Speech Understanding Course Project
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Speech emotion recognition aims to infer affective state directly from spoken audio and is useful for empathetic dialogue systems, tutoring interfaces, and call-center analytics. This report presents the final implemented system for our course project: a mel-spectrogram-based convolutional neural network trained on the speech portion of the RAVDESS dataset. The repository accompanying this report includes the full reproducible codebase, a preserved notebook version of the original experiment, setup instructions, and a CVPR-style write-up. On an 80/20 stratified split of 1,440 RAVDESS speech clips across eight emotion categories, the baseline reaches 42.36\% test accuracy with a macro F1-score of 0.36. The results show that a simple CNN learns useful time-frequency patterns for some emotions, especially disgust, surprise, and calm, but struggles with neutral and happy speech. We conclude by discussing the limitations of the current scope and concrete next steps toward the broader wav2vec 2.0 comparison originally proposed.
+\end{abstract}
+
+\section{Introduction}
+Speech carries both linguistic content and affective cues. Detecting emotion from audio can make human-computer interaction more responsive, but the task remains difficult because emotional labels are subjective, datasets are small, and prosodic variation is speaker-dependent. Public acted-emotion datasets such as RAVDESS~\citep{livingstone2018ravdess} provide a compact benchmark, yet they also make overfitting a practical concern.
+
+Our original proposal targeted a broader comparison between classical spectral baselines and modern self-supervised speech representations such as wav2vec~2.0~\citep{baevski2020wav2vec,pepino2021wav2vecser}. However, the code available at submission time consisted of a single end-to-end mel-spectrogram CNN pipeline implemented in Google Colab. Rather than inventing missing experiments, this final report documents the model that was actually implemented, refactors it into a reproducible Python codebase, and analyzes its saved outputs.
+
+The final repository is available at \url{https://github.com/rflinkbudget/M25DE1013_Speech_Understanding_Project}. It contains the original notebook, a script-based training pipeline, a prediction utility, dependency specifications, and this report.
+
+\section{Related Work}
+Classical speech emotion recognition systems often rely on handcrafted acoustic descriptors such as MFCCs, log-mel spectrograms, pitch, and energy, followed by conventional machine-learning or neural classifiers. Spectrogram-based CNN and CNN-LSTM systems remain common because they can capture local time-frequency structure with modest implementation complexity~\citep{mou2021cnnlstm}.
+
+More recent work uses self-supervised pretraining on large speech corpora. wav2vec~2.0~\citep{baevski2020wav2vec} learns representations directly from raw waveform data and has been adapted successfully for emotion recognition~\citep{pepino2021wav2vecser}. These models often generalize better than small spectrogram baselines when labeled emotion data are limited.
+
+For this project, the implemented pipeline uses the speech-only RAVDESS subset~\citep{livingstone2018ravdess}. The proposal also considered CREMA-D~\citep{cao2014cremad} and a wav2vec-based comparison, but those components were not completed in the submitted code and are therefore left as future work.
+
+\section{Method}
+\subsection{Dataset}
+We use the speech portion of the RAVDESS corpus~\citep{livingstone2018ravdess}, which contains recordings from 24 professional actors. The implemented notebook parses the filename convention to recover eight emotion labels: angry, calm, disgust, fearful, happy, neutral, sad, and surprised. The resulting dataset contains 1,440 speech clips. Seven classes contain 192 clips each, while neutral contains 96 clips, creating a mild class imbalance.
+
+\subsection{Preprocessing and Features}
+Each waveform is loaded at 22.05~kHz and truncated or zero-padded to 3.0 seconds. From the normalized audio, we compute a 128-bin mel spectrogram with hop length 512 and then convert power values to decibels. The final input tensor has shape \(128 \times 130 \times 1\), matching the feature size observed in the notebook.
+
+\subsection{CNN Baseline}
+The implemented network is a 2D CNN operating on mel-spectrogram images. It contains three convolution blocks with channel sizes 32, 64, and 128. Each block applies convolution, batch normalization, max pooling, and dropout. The convolutional stack is followed by flattening, a 256-unit fully connected layer with dropout, and an 8-way softmax output layer.
+
+The model is trained with Adam, categorical cross-entropy loss, batch size 32, and 20 epochs. We keep the same hyperparameters as the submitted notebook so that the script-based codebase reproduces the original experimental setup faithfully.
+
+\section{Experimental Setup}
+The dataset is split with an 80/20 stratified train-test partition using random seed 42. This yields 1,152 training examples and 288 test examples, exactly matching the notebook output. The original run was executed in Google Colab with TensorFlow~2.19.0 and GPU support enabled. For the final repository, the same logic was refactored into local Python modules so the experiment can be rerun outside Colab with the command
+\texttt{python -m ser\_project.train --download}.
+
+This setup is reproducible but not speaker-independent because the split is clip-level rather than actor-level. As a result, the reported numbers should be interpreted as a course-project baseline rather than a deployment-ready estimate of real-world generalization.
+
+\section{Results}
+\subsection{Overall Performance}
+Table~\ref{tab:overall} summarizes the headline metrics extracted from the submitted notebook outputs. The model reaches 42.36\% test accuracy and a macro F1-score of 0.36. Validation accuracy peaks at 44.10\% around epoch 15 and ends at 42.36\% after 20 epochs, indicating moderate overfitting but still meaningful learning above chance for an 8-class task.
+
+\begin{table}[t]
+    \centering
+    \caption{Overall performance of the implemented CNN baseline on the RAVDESS test split.}
+    \label{tab:overall}
+    \begin{tabular}{lc}
+        \toprule
+        Metric & Value \\
+        \midrule
+        Test accuracy & 42.36\% \\
+        Test loss & 1.8656 \\
+        Macro precision & 0.42 \\
+        Macro recall & 0.40 \\
+        Macro F1 & 0.36 \\
+        Weighted F1 & 0.39 \\
+        Best validation accuracy & 44.10\% \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\linewidth]{figures/training_accuracy.png}
+    \caption{Training and validation accuracy from the submitted notebook run. The widening train/validation gap in later epochs suggests moderate overfitting.}
+    \label{fig:accuracy}
+\end{figure}
+
+\subsection{Per-Class Behavior}
+Table~\ref{tab:classwise} shows the classwise metrics. The best recalls are obtained for disgust (0.74), surprised (0.72), and calm (0.55). Angry exhibits high precision (0.92) but low recall (0.29), suggesting that the classifier predicts anger conservatively. The hardest emotions are neutral and happy: neutral is never predicted correctly, and happy has recall 0.03.
+
+\begin{table}[t]
+    \centering
+    \caption{Classwise precision, recall, and F1-score on the test set.}
+    \label{tab:classwise}
+    \small
+    \begin{tabular}{lccc}
+        \toprule
+        Class & Precision & Recall & F1 \\
+        \midrule
+        angry & 0.92 & 0.29 & 0.44 \\
+        calm & 0.62 & 0.55 & 0.58 \\
+        disgust & 0.56 & 0.74 & 0.64 \\
+        fearful & 0.40 & 0.51 & 0.45 \\
+        happy & 0.25 & 0.03 & 0.05 \\
+        neutral & 0.00 & 0.00 & 0.00 \\
+        sad & 0.20 & 0.34 & 0.25 \\
+        surprised & 0.39 & 0.72 & 0.50 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\linewidth]{figures/confusion_matrix.png}
+    \caption{Confusion matrix from the submitted notebook evaluation. Neutral and happy are frequently confused with sad, fearful, and surprised.}
+    \label{fig:cm}
+\end{figure}
+
+The confusion matrix in Figure~\ref{fig:cm} makes these errors clearer. Happy utterances are mostly reassigned to surprised (16 cases) and fearful (11 cases). Neutral utterances collapse primarily into sad (10 cases) and calm (5 cases), while sad itself is distributed across calm, disgust, fearful, and surprised. These patterns are consistent with the known difficulty of separating closely related affective states in acted speech, especially when only a small supervised dataset is available.
+
+\section{Discussion and Responsible Use}
+The project delivers a compact and reproducible baseline, but several limitations remain.
+
+\paragraph{Scope gap from the proposal.}
+The proposal targeted a comparison against wav2vec~2.0 and CNN-LSTM variants, plus robustness and fairness analysis. Those experiments are not present in the submitted notebook and therefore are not claimed here. The final repository prioritizes honesty and reproducibility over artificially inflating scope.
+
+\paragraph{Generalization limits.}
+RAVDESS is acted speech, contains a small number of speakers, and has fewer neutral examples than the other classes. The clip-level split used here may also leak speaker-specific cues across train and test sets. A speaker-independent split or cross-validation would provide a stronger evaluation.
+
+\paragraph{Responsible AI considerations.}
+Emotion prediction from speech can be socially sensitive because labels are subjective and may vary across speakers, cultures, and contexts. This baseline should therefore be treated as a research exercise, not as a decision-making system. Raw speech data should also be handled carefully and shared only within the project scope.
+
+\section{Conclusion}
+This project report documents the final implemented speech emotion recognition system: a mel-spectrogram CNN baseline trained on RAVDESS. The model achieves 42.36\% test accuracy and shows clear strengths on disgust, surprised, and calm speech, but poor recognition of neutral and happy utterances. Beyond the model itself, the main contribution of the final submission is a cleaned and reproducible project package that includes a script-based codebase, dependency specification, usage instructions, and a CVPR-format report.
+
+The most direct next steps are to add speaker-independent evaluation, introduce augmentation or class balancing, and complete the originally proposed wav2vec~2.0 comparison. Those additions would make the project more aligned with current speech representation learning practice and provide a stronger picture of model robustness.
+
+{\small
+\bibliographystyle{ieeenat_fullname}
+\bibliography{main}
+}
+
+\end{document}
